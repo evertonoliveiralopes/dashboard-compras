@@ -41,6 +41,16 @@ function FormularioCadastro({ tipo, registro, usuarioId, fechar, aoSalvar }) {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
+  const [lojas, setLojas] = useState([]);
+  useEffect(() => {
+    if (empresa || permissao) return;
+    const controller = new AbortController();
+    buscarEmpresas(controller.signal).then(setLojas).catch(() => {
+      if (!controller.signal.aborted) setErro("Não foi possível carregar as lojas.");
+    });
+    return () => controller.abort();
+  }, [empresa, permissao]);
+
   function alterar(campo, valor) {
     setCampos((anterior) => ({ ...anterior, [campo]: valor }));
   }
@@ -60,7 +70,8 @@ function FormularioCadastro({ tipo, registro, usuarioId, fechar, aoSalvar }) {
         salvo = await salvarPermissao(registro.id, campos.administrador);
       } else {
         salvo = await salvarUsuario(registro.id, {
-          ...comum, email: campos.email.trim(), ...(novo && { senha: campos.senha }),
+          ...comum, email: campos.email.trim(), funcao: campos.funcao || null,
+          loja_notas_id: campos.funcao === "notas" ? Number(campos.loja_notas_id) : null, ...(novo && { senha: campos.senha }),
         });
       }
       aoSalvar(salvo);
@@ -107,6 +118,17 @@ function FormularioCadastro({ tipo, registro, usuarioId, fechar, aoSalvar }) {
                     onChange={(evento) => alterar("email", evento.target.value)}
                     slotProps={{ htmlInput: { maxLength: 150 } }} />
                 )}
+                {!empresa && <TextField select label="Função no recebimento" value={campos.funcao || ""}
+                  onChange={e => alterar("funcao", e.target.value)}>
+                  <MenuItem value="">Sem função no recebimento</MenuItem>
+                  <MenuItem value="fiscal">Fiscal · análise das três lojas</MenuItem>
+                  <MenuItem value="comprador">Comprador · decisões por item</MenuItem>
+                  <MenuItem value="notas">Notas · portaria da loja</MenuItem>
+                </TextField>}
+                {!empresa && campos.funcao === "notas" && <TextField select required label="Loja da portaria"
+                  value={campos.loja_notas_id || ""} onChange={e => alterar("loja_notas_id", e.target.value)}>
+                  {lojas.filter(l => l.ativo).map(l => <MenuItem key={l.id} value={l.id}>{l.unidade || l.nome}</MenuItem>)}
+                </TextField>}
                 {!empresa && novo && (
                   <TextField label="Senha inicial" type="password" autoComplete="new-password" value={campos.senha}
                     required disabled={salvando} helperText="Mínimo de 8 caracteres."
@@ -195,6 +217,7 @@ export default function Cadastros({ tipo, usuarioId }) {
                   </Box>
                   <Chip size="small" variant="outlined" color={item.ativo ? "success" : "default"}
                     label={empresa ? (item.ativo ? "Ativa" : "Inativa") : (item.ativo ? "Ativo" : "Inativo")} />
+                  {!empresa && item.funcao && <Chip size="small" label={item.funcao} />}
                   {!empresa && <Chip size="small" label={nomePerfil(item.administrador)} color={item.administrador ? "primary" : "default"} />}
                   <Button size="small" disabled={permissao && item.id === usuarioId}
                     aria-label={(permissao ? "Alterar perfil de " : "Editar ") + item.nome}

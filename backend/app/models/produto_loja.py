@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Numeric, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Date, Integer, Numeric, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -44,6 +44,9 @@ class ProdutoLoja(Base):
         nullable=False,
         default=0,
     )
+
+    estoque_atual_em = Column(Date)
+    estoque_trocas_em = Column(Date)
 
     produto = relationship(
         "Produto",

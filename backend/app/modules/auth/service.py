@@ -57,5 +57,6 @@ class AuthService:
         )
 
         return TokenResponse(
+            funcao=usuario.funcao,
             access_token=token
         )

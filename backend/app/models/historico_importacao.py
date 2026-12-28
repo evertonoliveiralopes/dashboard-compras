@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Integer, String, ForeignKey
+from sqlalchemy import JSON, Column, DateTime, Integer, String, ForeignKey
 from sqlalchemy.sql import func
 
 from sqlalchemy.orm import relationship
@@ -28,6 +28,8 @@ class HistoricoImportacao(Base):
     status = Column(String(30), default="SUCESSO")
 
     criado_em = Column(DateTime(timezone=True), server_default=func.now())
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"))
+    detalhes = Column(JSON)
 
     loja = relationship(
         "Loja",

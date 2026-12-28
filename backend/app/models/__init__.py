@@ -7,6 +7,7 @@ from .entrada import Entrada
 from .item_entrada import ItemEntrada
 from app.models.venda import Venda
 from app.models.usuario import Usuario
+from app.models.recebimento import NotaRecebimento
 from app.models.departamento import Departamento
 from .config_alerta import ConfigAlerta
 from .config_tipo_alerta import ConfigTipoAlerta

@@ -42,7 +42,7 @@ export default function Login() {
         resposta.access_token
       );
 
-      navigate("/lojas", { replace: true });
+      navigate(["fiscal", "notas"].includes(resposta.funcao) ? "/recebimento" : "/lojas", { replace: true });
 
     } catch (error) {
       const status = error.response?.status;

@@ -7,6 +7,7 @@ export async function buscarProdutos({
   offset = 0,
   limit = 50,
   lojaId = null,
+  signal,
 } = {}) {
   const params = {
     offset,
@@ -31,6 +32,7 @@ export async function buscarProdutos({
 
   const response = await api.get("/produtos", {
     params,
+    signal,
   });
 
   return response.data;

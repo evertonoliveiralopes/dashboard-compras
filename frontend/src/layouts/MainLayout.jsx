@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   AppBar,
   Box,
@@ -15,9 +15,13 @@ import {
 } from "@mui/material";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
+import PointOfSaleOutlinedIcon from "@mui/icons-material/PointOfSaleOutlined";
+import CompareArrowsRoundedIcon from "@mui/icons-material/CompareArrowsRounded";
+import QueryStatsRoundedIcon from "@mui/icons-material/QueryStatsRounded";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import AutoGraphOutlinedIcon from "@mui/icons-material/AutoGraphOutlined";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import RadarIcon from "@mui/icons-material/Radar";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -31,17 +35,21 @@ import simboloCompra360 from "../assets/images/compra360-simbolo.png";
 import SeletorLoja from "../components/dashboard/SeletorLoja";
 import MenuConta from "../components/conta/MenuConta";
 import { AuthContext } from "../context/AuthContext";
-import { buscarUsuarioAtual, encerrarSessao } from "../services/authService";
+import { encerrarSessao } from "../services/authService";
 import "./MainLayout.css";
 
 const PREFERENCIA_MENU = "compra360:menu-recolhido";
 const paginas = [
   { path: "/dashboard", label: "Dashboard", icon: SpaceDashboardOutlinedIcon },
   { path: "/compras", label: "Compras", icon: ShoppingCartOutlinedIcon, exibirTitulo: true },
+  { path: "/vendas", label: "Vendas", icon: PointOfSaleOutlinedIcon, exibirTitulo: true },
+  { path: "/compra-venda", label: "Compra e Venda", icon: CompareArrowsRoundedIcon, exibirTitulo: true },
+  { path: "/comparador", label: "Comparador", icon: QueryStatsRoundedIcon, exibirTitulo: true },
   { path: "/produtos", label: "Produtos", icon: Inventory2OutlinedIcon, exibirTitulo: true },
   { path: "/importacoes", label: "Importações", icon: UploadFileOutlinedIcon },
   { path: "/fornecedores", label: "Fornecedores", icon: LocalShippingOutlinedIcon },
   { path: "/business-intelligence", label: "Gira", icon: AutoGraphOutlinedIcon },
+  { path: "/recebimento", label: "Recebimento de notas", icon: ReceiptLongIcon, exibirTitulo: true },
   { path: "/radar", label: "Radar do Comprador", icon: RadarIcon, exibirTitulo: true },
   { path: "/configuracoes", label: "Configurações", icon: SettingsOutlinedIcon },
 ];
@@ -52,7 +60,7 @@ export default function MainLayout({ children }) {
   const isMobile = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuRecolhido, setMenuRecolhido] = useState(() => localStorage.getItem(PREFERENCIA_MENU) === "1");
-  const [sessao, setSessao] = useState(null);
+  const sessao = useContext(AuthContext);
   const [lojaSelecionada, setLojaSelecionada] = useState(() => JSON.parse(localStorage.getItem("lojaSelecionada")));
 
   const compacto = !isMobile && menuRecolhido;
@@ -60,16 +68,6 @@ export default function MainLayout({ children }) {
   const pagina = paginas.find(({ path }) => pathname === path || pathname.startsWith(path + "/"));
   const titulo = pagina?.label || "Compra360";
   const acaoMenu = compacto ? "Expandir menu lateral" : "Recolher menu lateral";
-
-  useEffect(() => {
-    let ativo = true;
-    buscarUsuarioAtual().then((usuario) => {
-      if (ativo) setSessao({ usuario });
-    }).catch(() => {
-      if (ativo) setSessao({ erro: true });
-    });
-    return () => { ativo = false; };
-  }, []);
 
   useEffect(() => {
     const atualizarLoja = (evento) => setLojaSelecionada(evento.detail);
@@ -93,7 +91,7 @@ export default function MainLayout({ children }) {
   }
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100dvh" }}>
+    <Box className="compra-layout" sx={{ display: "flex", minHeight: "100dvh" }}>
       <Drawer
         variant={isMobile ? "temporary" : "permanent"}
         open={mobileOpen}
@@ -128,7 +126,7 @@ export default function MainLayout({ children }) {
 
         <Box component="nav" className="compra-sidebar-nav" aria-label="Menu principal">
           <List disablePadding>
-            {paginas.map(({ path, label, icon: Icon }) => (
+            {paginas.filter(p => p.path === "/recebimento" ? Boolean(sessao.usuario.funcao) : !sessao.exclusivo).map(({ path, label, icon: Icon }) => (
               <Box component="li" className="compra-sidebar-item" key={path}>
                 <Tooltip title={compacto ? label : ""} placement="right">
                   <ListItemButton component={NavLink} to={path} aria-label={label} className="compra-sidebar-link"
@@ -143,12 +141,12 @@ export default function MainLayout({ children }) {
         </Box>
 
         <Box className="compra-sidebar-controles">
-          <SeletorLoja lojaSelecionada={lojaSelecionada} onChange={alterarLoja} lateral compacto={compacto} />
+          {pathname !== "/recebimento" && <SeletorLoja lojaSelecionada={lojaSelecionada} onChange={alterarLoja} lateral compacto={compacto} />}
           <MenuConta key={sessao?.usuario?.id} usuario={sessao?.usuario} encerrar={sairDaConta} compacto={compacto} />
         </Box>
       </Drawer>
 
-      <Box sx={{ flex: 1, minWidth: 0, bgcolor: "background.default" }}>
+      <Box className="compra-conteudo" sx={{ flex: 1, minWidth: 0, bgcolor: "background.default" }}>
         {isMobile && (
           <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: "divider" }}>
             <Toolbar variant="dense" sx={{ gap: 1, minHeight: 52 }}>
@@ -164,7 +162,7 @@ export default function MainLayout({ children }) {
           {!isMobile && pagina?.exibirTitulo && (
             <Typography component="h1" variant="h5" sx={{ mb: 2, color: "#142742", fontWeight: 700 }}>{titulo}</Typography>
           )}
-          <AuthContext.Provider value={sessao}>{children}</AuthContext.Provider>
+          {children}
         </Box>
       </Box>
     </Box>

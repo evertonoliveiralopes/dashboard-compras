@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, Integer, String
+from sqlalchemy import Boolean, ForeignKey, Column, DateTime, Integer, String
 from sqlalchemy.sql import func
 
 from app.database import Base
@@ -8,6 +8,9 @@ class Usuario(Base):
     __tablename__ = "usuarios"
 
     id = Column(Integer, primary_key=True, index=True)
+
+    funcao = Column(String(20))
+    loja_notas_id = Column(Integer, ForeignKey("lojas.id"))
 
     nome = Column(String(150), nullable=False)
 

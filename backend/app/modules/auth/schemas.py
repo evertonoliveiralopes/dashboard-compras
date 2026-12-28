@@ -9,6 +9,7 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    funcao: str | None = None
 
 
 class UsuarioResponse(BaseModel):
@@ -17,6 +18,8 @@ class UsuarioResponse(BaseModel):
     email: EmailStr
     ativo: bool
     administrador: bool
+    funcao: str | None = None
+    loja_notas_id: int | None = None
 
     class Config:
         from_attributes = True

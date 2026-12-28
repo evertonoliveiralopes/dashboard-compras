@@ -4,23 +4,29 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   CircularProgress,
   Divider,
   FormControl,
+  FormControlLabel,
   InputLabel,
   MenuItem,
   Paper,
   Select,
+  Stack,
+  Tab,
+  Tabs,
   Typography,
 } from "@mui/material";
 
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import CloseIcon from "@mui/icons-material/Close";
 
-import UltimasImportacoes from "../../components/dashboard/widgets/UltimasImportacoes";
+import { buscarLojas } from "../../services/lojaService";
+import ImportacaoInteligente from "./ImportacaoInteligente";
+import HistoricoImportacoes from "./HistoricoImportacoes";
 
 import {
-  importarProdutos,
   importarDepartamentos,
   importarFornecedores,
   importarEntradas,
@@ -29,12 +35,6 @@ import {
 
 
 const TIPOS_IMPORTACAO = {
-  produtos: {
-    titulo: "Produtos",
-    descricao:
-      "Importe os produtos exportados pelo sistema Arius.",
-    requerLoja: true,
-  },
   departamentos: {
     titulo: "Departamentos",
     descricao:
@@ -62,40 +62,14 @@ const TIPOS_IMPORTACAO = {
 };
 
 
-export default function Importacoes() {
-  const [lojaSelecionada, setLojaSelecionada] = useState(() => {
-    const loja = localStorage.getItem("lojaSelecionada");
-
-    return loja ? JSON.parse(loja) : null;
-  });
-
-  const [tipoImportacao, setTipoImportacao] =
-    useState("produtos");
+function ImportacaoManual({ lojaSelecionada, onImportado }) {
+  const [tipoImportacao, setTipoImportacao] = useState("departamentos");
 
   const [arquivo, setArquivo] = useState(null);
   const [carregando, setCarregando] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [erro, setErro] = useState("");
-  const [atualizacaoHistorico, setAtualizacaoHistorico] = useState(0);
-
-
-  useEffect(() => {
-    const atualizarLoja = (evento) => {
-      setLojaSelecionada(evento.detail);
-    };
-
-    window.addEventListener(
-      "lojaSelecionadaAlterada",
-      atualizarLoja
-    );
-
-    return () => {
-      window.removeEventListener(
-        "lojaSelecionadaAlterada",
-        atualizarLoja
-      );
-    };
-  }, []);
+  const [vendasCompletas, setVendasCompletas] = useState(false);
 
 
   const configuracao =
@@ -107,6 +81,7 @@ export default function Importacoes() {
     setArquivo(null);
     setResultado(null);
     setErro("");
+    setVendasCompletas(false);
   }
 
 
@@ -119,6 +94,7 @@ export default function Importacoes() {
     }
 
     setArquivo(arquivoSelecionado);
+    setVendasCompletas(false);
     setResultado(null);
     setErro("");
   }
@@ -133,12 +109,6 @@ export default function Importacoes() {
 
   async function executarImportacao() {
     switch (tipoImportacao) {
-      case "produtos":
-        return importarProdutos(
-          arquivo,
-          lojaSelecionada.id
-        );
-
       case "departamentos":
         return importarDepartamentos(
           arquivo
@@ -170,6 +140,7 @@ export default function Importacoes() {
 
 
   async function handleImportar() {
+    if (tipoImportacao === "vendas" && !vendasCompletas) return;
     if (
       configuracao.requerLoja &&
       !lojaSelecionada
@@ -196,7 +167,7 @@ export default function Importacoes() {
 
       setResultado(dados);
       setArquivo(null);
-      setAtualizacaoHistorico((valor) => valor + 1);
+      onImportado();
     } catch (error) {
       console.error(
         `Erro ao importar ${tipoImportacao}:`,
@@ -220,7 +191,6 @@ export default function Importacoes() {
     }
 
     if (
-      tipoImportacao === "produtos" ||
       tipoImportacao === "departamentos" ||
       tipoImportacao === "fornecedores"
     ) {
@@ -304,26 +274,17 @@ export default function Importacoes() {
 
   return (
     <Box>
-      <Typography
-        variant="h5"
-        fontWeight="600"
-        sx={{ mb: 3 }}
-      >
-        Central de Importações
-      </Typography>
-
       <Paper
-        elevation={2}
+        variant="outlined"
         sx={{
           p: 3,
-          maxWidth: 900,
         }}
       >
         <Typography
           variant="h6"
           fontWeight="600"
         >
-          Nova importação
+          Outros relatórios
         </Typography>
 
         <Typography
@@ -454,6 +415,16 @@ export default function Importacoes() {
           </Paper>
         )}
 
+        {tipoImportacao === "vendas" && arquivo && (
+          <Alert severity="warning" sx={{ mt: 2 }}>
+            Vendas substitui os registros da loja para cada dia do arquivo.
+            <FormControlLabel sx={{ display: "flex", mt: 0.5 }}
+              control={<Checkbox checked={vendasCompletas} disabled={carregando}
+                onChange={(_, marcado) => setVendasCompletas(marcado)} />}
+              label="O relatório contém todos os produtos da loja nos dias incluídos." />
+          </Alert>
+        )}
+
         <Box
           sx={{
             display: "flex",
@@ -475,7 +446,8 @@ export default function Importacoes() {
             }
             disabled={
               !arquivo ||
-              carregando
+              carregando ||
+              (tipoImportacao === "vendas" && !vendasCompletas)
             }
             onClick={handleImportar}
           >
@@ -511,9 +483,48 @@ export default function Importacoes() {
         )}
       </Paper>
 
-      <Box sx={{ mt: 4 }}>
-        <UltimasImportacoes atualizacao={atualizacaoHistorico} />
-      </Box>
     </Box>
+  );
+}
+
+export default function Importacoes() {
+  const [lojaSelecionada, setLojaSelecionada] = useState(() => JSON.parse(localStorage.getItem("lojaSelecionada")));
+  const [lojas, setLojas] = useState([]);
+  const [falhaLojas, setFalhaLojas] = useState(false);
+  const [aba, setAba] = useState("inteligente");
+  const [versao, setVersao] = useState(0);
+
+  useEffect(() => {
+    let ativo = true;
+    function atualizar(evento) { setLojaSelecionada(evento.detail); }
+    window.addEventListener("lojaSelecionadaAlterada", atualizar);
+    buscarLojas({ incluirInativas: true }).then((dados) => { if (ativo) setLojas(dados); })
+      .catch(() => { if (ativo) setFalhaLojas(true); });
+    return () => { ativo = false; window.removeEventListener("lojaSelecionadaAlterada", atualizar); };
+  }, []);
+
+  const onImportado = () => setVersao((anterior) => anterior + 1);
+  return (
+    <Stack spacing={2} sx={{ maxWidth: 1400, mx: "auto" }}>
+      <Typography component="h1" variant="h5" fontWeight={700}>Central de Importações</Typography>
+      <Paper variant="outlined" sx={{ px: 1, borderRadius: 2 }}>
+        <Tabs value={aba} onChange={(_, valor) => setAba(valor)} variant="scrollable" allowScrollButtonsMobile
+          aria-label="Central de Importações">
+          <Tab id="importacoes-inteligente" aria-controls="importacoes-painel-inteligente" value="inteligente" label="Produtos e Estoque" />
+          <Tab id="importacoes-historico" aria-controls="importacoes-painel-historico" value="historico" label="Histórico completo" />
+          <Tab id="importacoes-manual" aria-controls="importacoes-painel-manual" value="manual" label="Outros relatórios" />
+        </Tabs>
+      </Paper>
+      {falhaLojas && <Alert severity="warning">Não foi possível carregar a lista de lojas.</Alert>}
+      <Box id="importacoes-painel-inteligente" role="tabpanel" aria-labelledby="importacoes-inteligente" hidden={aba !== "inteligente"}>
+        <ImportacaoInteligente lojaSelecionada={lojaSelecionada} lojas={lojas.filter((item) => item.ativo !== false)} onImportado={onImportado} />
+      </Box>
+      <Box id="importacoes-painel-historico" role="tabpanel" aria-labelledby="importacoes-historico" hidden={aba !== "historico"}>
+        <HistoricoImportacoes ativo={aba === "historico"} lojas={lojas} versao={versao} />
+      </Box>
+      <Box id="importacoes-painel-manual" role="tabpanel" aria-labelledby="importacoes-manual" hidden={aba !== "manual"}>
+        <ImportacaoManual lojaSelecionada={lojaSelecionada} onImportado={onImportado} />
+      </Box>
+    </Stack>
   );
 }

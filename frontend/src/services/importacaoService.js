@@ -1,5 +1,39 @@
 import api from "./api";
 
+function formularioComArquivo(arquivo, campos) {
+  const formulario = new FormData();
+  formulario.append("arquivo", arquivo);
+  for (const [chave, valor] of Object.entries(campos)) formulario.append(chave, valor);
+  return formulario;
+}
+
+export async function analisarImportacao(arquivo, opcoes, signal) {
+  const { data } = await api.post("/importacoes/previsualizar",
+    formularioComArquivo(arquivo, { opcoes: JSON.stringify(opcoes) }), { signal, timeout: 600000 });
+  return data;
+}
+
+export async function confirmarImportacao(arquivo, ticket, memorizar) {
+  const { data } = await api.post("/importacoes/confirmar",
+    formularioComArquivo(arquivo, { ticket, memorizar }), { timeout: 600000 });
+  return data;
+}
+
+export async function consultarHistorico(params, signal) {
+  const { data } = await api.get("/importacoes/historico", { params, signal });
+  return data;
+}
+
+export async function consultarDetalhesImportacao(id, signal) {
+  const { data } = await api.get(`/importacoes/historico/${id}/detalhes`, { signal });
+  return data.detalhes;
+}
+
+export function mensagemImportacao(erro, alternativa) {
+  const detalhe = erro.response?.data?.detail;
+  return typeof detalhe === "string" ? detalhe : alternativa;
+}
+
 export async function importarProdutos(arquivo, lojaId) {
   const formData = new FormData();
 

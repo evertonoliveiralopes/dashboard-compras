@@ -1,6 +1,9 @@
-from fastapi import APIRouter, UploadFile, File, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, UploadFile, File, Depends, Query
 import pandas as pd
-from .service import faturamento_produtos
+from .schemas import ConsultaVendas
+from .service import consultar_vendas, faturamento_produtos
 from .filtros_service import listar_lojas
 from datetime import date
 from .departamentos_service import listar_departamentos
@@ -12,6 +15,14 @@ from sqlalchemy.orm import Session
 from .importador import importar_dataframe
 
 router = APIRouter(prefix="/vendas", tags=["Vendas"])
+
+
+@router.get("/consulta")
+def obter_vendas(
+    filtros: Annotated[ConsultaVendas, Query()],
+    db: Session = Depends(get_db),
+):
+    return consultar_vendas(db, filtros)
 
 
 @router.post("/importar")
@@ -110,8 +121,9 @@ def obter_faturamento(
 @router.get("/lojas")
 def obter_lojas(
     db: Session = Depends(get_db),
+    incluir_inativas: bool = False,
 ):
-    lojas = listar_lojas(db)
+    lojas = listar_lojas(db, incluir_inativas=incluir_inativas)
 
     return [
         {
@@ -119,6 +131,7 @@ def obter_lojas(
             "codigo": loja.codigo,
             "nome": loja.nome,
             "unidade": loja.unidade,
+            "ativo": loja.ativo,
         }
         for loja in lojas
     ]

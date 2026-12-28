@@ -306,9 +306,19 @@ class DashboardRepository:
                     }
                 )
 
+        tem_entrada_na_loja = (
+            db.query(ItemEntrada.id)
+            .join(Entrada, Entrada.id == ItemEntrada.entrada_id)
+            .filter(
+                ItemEntrada.produto_id == Produto.id,
+                Entrada.loja_id == ProdutoLoja.loja_id,
+            )
+            .exists()
+        )
+
         produtos_sem_custo = (
             produtos_em_alerta
-            .filter(ProdutoLoja.custo <= 0)
+            .filter(ProdutoLoja.custo <= 0, tem_entrada_na_loja)
             .limit(10)
             .all()
         )
@@ -319,25 +329,14 @@ class DashboardRepository:
                     "tipo": "SEM_CUSTO",
                     "codigo_produto": produto.codigo,
                     "produto": produto.descricao,
-                    "detalhe": "Produto sem custo cadastrado",
+                    "detalhe": "Produto com entrada registrada e sem custo cadastrado na loja",
                 }
             )
 
         # Produtos sem entradas de compra na respectiva loja
         produtos_sem_movimento = (
             produtos_em_alerta
-            .filter(
-                ~db.query(ItemEntrada.id)
-                .join(
-                    Entrada,
-                    Entrada.id == ItemEntrada.entrada_id,
-                )
-                .filter(
-                    ItemEntrada.produto_id == Produto.id,
-                    Entrada.loja_id == ProdutoLoja.loja_id,
-                )
-                .exists()
-            )
+            .filter(~tem_entrada_na_loja)
             .limit(10)
             .all()
         )
@@ -348,7 +347,7 @@ class DashboardRepository:
                     "tipo": "SEM_COMPRA",
                     "codigo_produto": produto.codigo,
                     "produto": produto.descricao,
-                    "detalhe": "Nunca houve entrada registrada",
+                    "detalhe": "Nenhuma entrada registrada na loja",
                 }
             )
 

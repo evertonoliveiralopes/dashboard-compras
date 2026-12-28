@@ -78,3 +78,9 @@ def exigir_administrador(usuario: Usuario = Depends(get_current_user)) -> Usuari
     if not usuario.administrador:
         raise HTTPException(status_code=403, detail="Esta área é restrita a administradores.")
     return usuario
+
+
+def exigir_acesso_geral(usuario: Usuario = Depends(get_current_user)) -> Usuario:
+    if usuario.funcao in ("notas", "fiscal"):
+        raise HTTPException(status_code=403, detail="Seu perfil tem acesso exclusivo ao recebimento.")
+    return usuario

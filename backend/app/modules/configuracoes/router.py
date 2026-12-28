@@ -97,6 +97,16 @@ def verificar_email(db, email, usuario_id=None):
         raise HTTPException(409, "Já existe um usuário com esse e-mail.")
 
 
+def definir_funcao(db, usuario, dados):
+    if "funcao" not in dados.model_fields_set:
+        return
+    loja = db.get(Loja, dados.loja_notas_id) if dados.loja_notas_id else None
+    if dados.funcao == "notas" and (loja is None or not loja.ativo):
+        raise HTTPException(422, "Selecione uma loja ativa para o perfil Notas.")
+    usuario.funcao = dados.funcao
+    usuario.loja_notas_id = loja.id if dados.funcao == "notas" else None
+
+
 @router.post("/usuarios", response_model=UsuarioResponse, status_code=201)
 def cadastrar_usuario(
     dados: UsuarioCadastro,
@@ -109,6 +119,7 @@ def cadastrar_usuario(
         nome=dados.nome, email=dados.email, ativo=dados.ativo, administrador=False,
         senha_hash=gerar_hash_senha(dados.senha.get_secret_value()),
     )
+    definir_funcao(db, usuario, dados)
     db.add(usuario)
     return salvar_registro(db, usuario, "Já existe um usuário com esse e-mail.")
 
@@ -127,6 +138,7 @@ def atualizar_usuario(
     if usuario_id == administrador.id and not dados.ativo:
         raise HTTPException(409, "Você não pode desativar a própria conta.")
     verificar_email(db, dados.email, usuario_id)
+    definir_funcao(db, usuario, dados)
     usuario.nome = dados.nome
     usuario.email = dados.email
     usuario.ativo = dados.ativo

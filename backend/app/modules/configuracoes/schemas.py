@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, SecretStr, StringConstraints, field_validator
 
@@ -24,6 +24,8 @@ class EmpresaResposta(EmpresaCadastro):
 
 
 class UsuarioEdicao(BaseModel):
+    funcao: Literal["comprador", "notas", "fiscal"] | None = None
+    loja_notas_id: int | None = None
     nome: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
     email: EmailStr
     ativo: bool = True
